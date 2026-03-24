@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Gamificado GLPI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #e5e7eb 100%);
+            background-attachment: fixed;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .task-item {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .task-item:active {
+            transform: scale(0.98);
+        }
+
+        .checkbox-custom {
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .checkbox-custom:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            animation: pop 0.3s ease;
+        }
+
+        .checkbox-custom:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 16px;
+            left: 4px;
+            top: -1px;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); }
+            100% { transform: scale(1); }
+        }
+
+        .tab-btn {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: #2563eb;
+            font-weight: 800;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            border-radius: 2px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { width: 0; left: 50%; }
+            to { width: 100%; left: 0; }
+        }
+
+        .progress-glow {
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+
+        .completed-label {
+            text-decoration: line-through;
+            opacity: 0.6;
+            font-style: italic;
+        }
+
+        .section-fade {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- Header Animado -->
+    <header class="bg-white/70 backdrop-blur-md border-b border-white/20 sticky top-0 z-50 no-print">
+        <div class="max-w-6xl mx-auto px-4 py-4">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-4">
+                    <div class="p-3 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl shadow-lg animate__animated animate__bounceIn">
+                        <i class="fa-solid fa-rocket text-white text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-800 uppercase tracking-tight">
+                            TREINAMENTO DO GLPI
+                        </h1>
+                        <p class="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                            <span class="inline-block w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                            APLICADO POR: BRUNO SAMPAIO
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- Barra Global com Efeito de Glow -->
+                <div class="w-full md:w-80">
+                    <div class="flex justify-between mb-2 text-xs font-bold uppercase text-slate-600">
+                        <span>Status da Jornada</span>
+                        <span id="global-perc" class="text-blue-600">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-4 p-1 overflow-hidden">
+                        <div id="global-bar" class="h-full bg-gradient-to-r from-blue-400 via-blue-600 to-indigo-600 rounded-full transition-all duration-1000 ease-out w-0 relative">
+                            <div class="absolute inset-0 bg-white/20 animate-pulse"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 mt-8">
+        
+        <!-- Tabs Coloridas -->
+        <div class="flex p-2 bg-white/50 backdrop-blur shadow-inner rounded-2xl mb-10 no-print gap-2">
+            <button onclick="switchTab('atendente')" id="tab-atendente" class="tab-btn active flex-1 py-4 px-4 rounded-xl text-center flex flex-col items-center gap-2 hover:bg-white/80 transition-all">
+                <i class="fa-solid fa-headset text-xl"></i>
+                <span class="text-xs font-bold uppercase">Atendente</span>
+            </button>
+            <button onclick="switchTab('tecnico')" id="tab-tecnico" class="tab-btn flex-1 py-4 px-4 rounded-xl text-center flex flex-col items-center gap-2 hover:bg-white/80 transition-all">
+                <i class="fa-solid fa-microchip text-xl"></i>
+                <span class="text-xs font-bold uppercase">Técnico</span>
+            </button>
+            <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn flex-1 py-4 px-4 rounded-xl text-center flex flex-col items-center gap-2 hover:bg-white/80 transition-all">
+                <i class="fa-solid fa-fingerprint text-xl"></i>
+                <span class="text-xs font-bold uppercase">Admin</span>
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <div id="content-container" class="relative">
+            
+            <!-- ATENDENTE -->
+            <section id="section-atendente" class="tab-content section-fade">
+                <div class="glass-card rounded-3xl shadow-xl overflow-hidden border-t-8 border-emerald-500">
+                    <div class="p-8 bg-gradient-to-br from-emerald-50 to-white flex justify-between items-center">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
+                                <i class="fa-solid fa-users-viewfinder text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-2xl font-extrabold text-emerald-900">Módulo Atendente</h2>
+                                <p class="text-sm font-medium text-emerald-600">A porta de entrada da TI</p>
+                            </div>
+                        </div>
+                        <div class="bg-white px-4 py-2 rounded-2xl shadow-inner border border-emerald-100">
+                            <span class="text-3xl font-black text-emerald-500" id="perc-atendente">0%</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 p-4" id="list-atendente">
+                        <!-- Itens inseridos via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TÉCNICO -->
+            <section id="section-tecnico" class="tab-content hidden section-fade">
+                <div class="glass-card rounded-3xl shadow-xl overflow-hidden border-t-8 border-orange-500">
+                    <div class="p-8 bg-gradient-to-br from-orange-50 to-white flex justify-between items-center">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center text-orange-600">
+                                <i class="fa-solid fa-gears text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-2xl font-extrabold text-orange-900">Módulo Técnico</h2>
+                                <p class="text-sm font-medium text-orange-600">Operação e SLA</p>
+                            </div>
+                        </div>
+                        <div class="bg-white px-4 py-2 rounded-2xl shadow-inner border border-orange-100">
+                            <span class="text-3xl font-black text-orange-500" id="perc-tecnico">0%</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 p-4" id="list-tecnico"></div>
+                </div>
+            </section>
+
+            <!-- ADMIN -->
+            <section id="section-admin" class="tab-content hidden section-fade">
+                <div class="glass-card rounded-3xl shadow-xl overflow-hidden border-t-8 border-purple-500">
+                    <div class="p-8 bg-gradient-to-br from-purple-50 to-white flex justify-between items-center">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-purple-600">
+                                <i class="fa-solid fa-shield-halved text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-2xl font-extrabold text-purple-900">Configuração Master</h2>
+                                <p class="text-sm font-medium text-purple-600">Governança de Sistemas</p>
+                            </div>
+                        </div>
+                        <div class="bg-white px-4 py-2 rounded-2xl shadow-inner border border-purple-100">
+                            <span class="text-3xl font-black text-purple-500" id="perc-admin">0%</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 p-4" id="list-admin"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Ações Inferiores -->
+        <div class="mt-12 flex flex-wrap justify-between items-center gap-6 no-print">
+            <button onclick="resetProgress()" class="group flex items-center gap-3 text-slate-500 hover:text-red-600 transition-all font-bold">
+                <span class="w-10 h-10 flex items-center justify-center bg-slate-100 group-hover:bg-red-50 rounded-full transition-all">
+                    <i class="fa-solid fa-arrow-rotate-left"></i>
+                </span>
+                Limpar Progresso
+            </button>
+            <div class="flex gap-4">
+                <button onclick="window.print()" class="px-8 py-3 bg-white text-slate-800 border-2 border-slate-200 rounded-2xl font-bold hover:bg-slate-50 transition-all shadow-sm">
+                    Gerar PDF
+                </button>
+                <button onclick="shareProgress()" class="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 hover:shadow-lg transition-all shadow-md flex items-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i> Compartilhar
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const data = {
+            atendente: [
+                "Sempre iniciar pela categoria", "Título padrão", "Diferenciar Requisição e Incidente", 
+                "Verificar os campos obrigatórios", "Atentar aos chamados novos", "Reorganizar os chamados novos", 
+                "Atribuição de grupo e técnico", "Pesquisa de chamado", "Clone de chamado", 
+                "Origem da requisição correta", "Anexar documentos", "Gestão da Lixeira", "Fechamento de Chamados"
+            ],
+            tecnico: [
+                "Visão individual", "Visão em grupo", "Visão Global", "Acrescentar acompanhamento", 
+                "Solução de Chamados", "Status de Pendente", "Status de Planejado", 
+                "Atentar a SLA de atendimento", "Área de inventário", "Pesquisa de Satisfação"
+            ],
+            admin: [
+                "Criação de localização", "Criação de Origem", "Criação de Categoria", 
+                "Criar Grupos de Trabalho", "Importar novos usuários", "Sincronizar AD/LDAP", 
+                "Fechamento em Massa", "Modelo de Categorias", "Criação/Modificação SLA", 
+                "Calendário de Feriados", "Forçar Notificações", "Exportação de Dashboards", 
+                "Painel para Telão (TV)", "Configuração de Formulários", 
+                "Gestão de Perfil/Grupo", "Pesquisa de Satisfação", "Configurar 2FA"
+            ]
+        };
+
+        const storageKey = 'glpi_advanced_training';
+
+        function init() {
+            const savedData = JSON.parse(localStorage.getItem(storageKey)) || {};
+            
+            Object.keys(data).forEach(perfil => {
+                const list = document.getElementById(`list-${perfil}`);
+                data[perfil].forEach((item, index) => {
+                    const itemId = `${perfil}-${index}`;
+                    const isChecked = savedData[itemId] || false;
+                    
+                    const div = document.createElement('div');
+                    div.className = "task-item group p-4 flex items-center gap-4 rounded-2xl hover:bg-white/60 cursor-pointer";
+                    div.onclick = (e) => {
+                        if(e.target.tagName !== 'INPUT') {
+                            const cb = div.querySelector('input');
+                            cb.checked = !cb.checked;
+                            cb.dispatchEvent(new Event('change'));
+                        }
+                    };
+                    
+                    div.innerHTML = `
+                        <input type="checkbox" id="${itemId}" ${isChecked ? 'checked' : ''} 
+                               class="checkbox-custom"
+                               onchange="toggleTask('${itemId}', this.checked, '${perfil}', this)">
+                        <label for="${itemId}" class="flex-grow font-semibold text-slate-700 cursor-pointer select-none ${isChecked ? 'completed-label' : ''}">
+                            ${item}
+                        </label>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+            updateAllProgress();
+        }
+
+        function toggleTask(id, isChecked, perfil, el) {
+            const label = el.nextElementSibling;
+            const savedData = JSON.parse(localStorage.getItem(storageKey)) || {};
+            savedData[id] = isChecked;
+            localStorage.setItem(storageKey, JSON.stringify(savedData));
+            
+            if(isChecked) {
+                label.classList.add('completed-label');
+            } else {
+                label.classList.remove('completed-label');
+            }
+            
+            updateAllProgress(perfil, isChecked);
+        }
+
+        function updateAllProgress(lastPerfilEdited = null, lastState = false) {
+            let totalTasks = 0;
+            let totalChecked = 0;
+
+            Object.keys(data).forEach(perfil => {
+                const checkboxes = document.querySelectorAll(`#list-${perfil} input[type="checkbox"]`);
+                const checked = document.querySelectorAll(`#list-${perfil} input[type="checkbox"]:checked`);
+                
+                const perc = Math.round((checked.length / checkboxes.length) * 100) || 0;
+                document.getElementById(`perc-${perfil}`).innerText = `${perc}%`;
+                
+                totalTasks += checkboxes.length;
+                totalChecked += checked.length;
+
+                if (perfil === lastPerfilEdited && lastState && perc === 100) {
+                    triggerConfetti();
+                }
+            });
+
+            const globalPerc = Math.round((totalChecked / totalTasks) * 100) || 0;
+            const bar = document.getElementById('global-bar');
+            document.getElementById('global-perc').innerText = `${globalPerc}%`;
+            bar.style.width = `${globalPerc}%`;
+            
+            if(globalPerc > 0) bar.classList.add('progress-glow');
+        }
+
+        function switchTab(perfil) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`tab-${perfil}`).classList.add('active');
+
+            document.querySelectorAll('.tab-content').forEach(section => section.classList.add('hidden'));
+            document.getElementById(`section-${perfil}`).classList.remove('hidden');
+        }
+
+        function resetProgress() {
+            if(confirm("Deseja apagar toda a evolução do treinamento?")) {
+                localStorage.removeItem(storageKey);
+                location.reload();
+            }
+        }
+
+        function shareProgress() {
+            const perc = document.getElementById('global-perc').innerText;
+            const text = `Meu progresso no Treinamento GLPI: ${perc} concluído! 🚀`;
+            const dummy = document.createElement("input");
+            document.body.appendChild(dummy);
+            dummy.value = text;
+            dummy.select();
+            document.execCommand("copy");
+            document.body.removeChild(dummy);
+            alert("Texto copiado para a área de transferência!");
+        }
+
+        function triggerConfetti() {
+            const count = 200;
+            const defaults = { origin: { y: 0.7 } };
+
+            function fire(particleRatio, opts) {
+              confetti(Object.assign({}, defaults, opts, {
+                particleCount: Math.floor(count * particleRatio)
+              }));
+            }
+
+            fire(0.25, { spread: 26, startVelocity: 55 });
+            fire(0.2, { spread: 60 });
+            fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
+            fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 });
+            fire(0.1, { spread: 120, startVelocity: 45 });
+        }
+
+        init();
+    </script>
+</body>
+</html>
